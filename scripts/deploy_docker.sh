@@ -11,7 +11,7 @@
 # Gebruik:  ./scripts/deploy_docker.sh
 # =====================================================================
 set -e
-SERVER="${SERVER:-10.10.20.1}"
+SERVER="${SERVER:-10.10.20.201}"
 SSH_PORT="${SSH_PORT:-2222}"
 SSH_USER="${SSH_USER:-cisco}"
 REPO_URL="${REPO_URL:-git@github.com:shyldr/flask-deployment.git}"   # privé repo -> deploy key

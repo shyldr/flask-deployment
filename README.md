@@ -5,15 +5,15 @@ automatisch gedeployed op de Linux-server **ubuntu-te** (10.123.0.254) in CML.
 
 | Applicatie | Beschrijving | Poort op server | Extern (Static PAT op router-1) |
 |---|---|---|---|
-| `flask_app` | Microweb app: IP-gateway van de client, datum/tijd, kaart, weerbericht | 5050 (HTTP) | `http://10.10.20.1:50505` |
-| `flask_app_login` | Signup/login (API v1/v2 + webformulieren), SQLite, salted PBKDF2-hashes | 5555 (HTTPS, self-signed) | `https://10.10.20.1:50555` |
+| `flask_app` | Microweb app: IP-gateway van de client, datum/tijd, kaart, weerbericht | 5050 (HTTP) | `http://10.10.20.201:50505` |
+| `flask_app_login` | Signup/login (API v1/v2 + webformulieren), SQLite, salted PBKDF2-hashes | 5555 (HTTPS, self-signed) | `https://10.10.20.201:50555` |
 
 Poort 5050 is op router-1 gereserveerd, daarom extern **50505**.
 
 ## Topologie
 
 ```
-LABVM ──(10.10.20.0/24)── router-1  Ethernet0/0 10.10.20.1   (outside)
+LABVM ──(10.10.20.0/24)── router-1  Ethernet0/0 10.10.20.201   (outside)
                           │         Dynamic NAT (PAT) + Static PAT
                           router-1  Ethernet0/1 10.123.0.1   (inside)
                           │
@@ -37,6 +37,13 @@ LABVM ──(10.10.20.0/24)── router-1  Ethernet0/0 10.10.20.1   (outside)
 ├── network/router-1.ios     Dynamic NAT + Static PAT voor router-1
 └── .gitignore               geen venv, logs, databases, .env of sleutels in GitHub
 ```
+
+## Opmerkingen DevNet CML-sandbox (9 december)
+
+- Outside-adres van router-1 is **10.10.20.201** (niet 10.10.20.1).
+- Ethernet0/1 heeft primair 192.168.10.1/24; ubuntu-te zit in 10.123.0.0/24, daarom `ip address 10.123.0.1 255.255.255.0 secondary`.
+- De sandbox laat enkel DNS via OpenDNS toe: op ubuntu-te `DNS=208.67.222.222 208.67.220.220` in `/etc/systemd/resolved.conf.d/lab-dns.conf`.
+- Het filter blokkeert `security.ubuntu.com` en `api.open-meteo.com` (weerbericht toont daarom "niet beschikbaar").
 
 ## Geheimen en data
 
@@ -62,8 +69,8 @@ Idem voor `flask_app_login` (`python flask_app_login.py` → `https://localhost:
 
 ### 2. Eenmalig: toegang tot de privé repo vanaf ubuntu-te
 ```bash
-scp -P 2222 scripts/setup_deploy_key.sh cisco@10.10.20.1:   # ubuntu-te via Static PAT
-ssh -p 2222 cisco@10.10.20.1 bash setup_deploy_key.sh       # toont de publieke sleutel
+scp -P 2222 scripts/setup_deploy_key.sh cisco@10.10.20.201:   # ubuntu-te via Static PAT
+ssh -p 2222 cisco@10.10.20.201 bash setup_deploy_key.sh       # toont de publieke sleutel
 ```
 Voeg de publieke sleutel toe in GitHub: *Settings → Deploy keys → Add deploy key* (zonder write access).
 
@@ -94,9 +101,9 @@ Structuur op de server:
 
 ### 5. Testen
 ```bash
-ssh -p 2222 cisco@10.10.20.1 'ss -lntp | grep -E "5050|5555"'
+ssh -p 2222 cisco@10.10.20.201 'ss -lntp | grep -E "5050|5555"'
 ./scripts/test_e2e.sh 10.123.0.254 5050 5555     # intern (vanaf client-1 / server-1)
-./scripts/test_e2e.sh 10.10.20.1 50505 50555     # extern (vanaf de LABVM)
+./scripts/test_e2e.sh 10.10.20.201 50505 50555     # extern (vanaf de LABVM)
 ```
 Stoppen: `kill $(cat ~/deploy/run/flask_app.pid)`.
 
@@ -126,9 +133,9 @@ de Docker-service activeren en starten, en Docker testen met `docker info` en `d
 
 ### 3. Netwerk en port mapping
 ```
-Externe client ──> 10.10.20.1:50505 ──(Static PAT router-1)──> 10.123.0.254:5050
+Externe client ──> 10.10.20.201:50505 ──(Static PAT router-1)──> 10.123.0.254:5050
                                       ──(Docker -p 5050:5050)──> container flask_app:5050
-Externe client ──> 10.10.20.1:50555 ──> 10.123.0.254:5555 ──(-p 5555:5555)──> container flask_app_login:5555
+Externe client ──> 10.10.20.201:50555 ──> 10.123.0.254:5555 ──(-p 5555:5555)──> container flask_app_login:5555
 ```
 De router-config blijft dezelfde als in deel 1, want de containers publiceren dezelfde poorten.
 
@@ -146,7 +153,7 @@ De router-config blijft dezelfde als in deel 1, want de containers publiceren de
 
 ### 5. Testen en een nieuwe versie uitrollen
 ```bash
-./scripts/test_e2e.sh 10.10.20.1 50505 50555            # extern
+./scripts/test_e2e.sh 10.10.20.201 50505 50555            # extern
 # wijziging maken -> git commit -> git push -> opnieuw:
 ./scripts/deploy_docker.sh
 ```
@@ -181,10 +188,10 @@ Docker: `git` en de Docker Engine (`docker.io`); Python en Flask zitten in het i
 In beide gevallen: `openssh-server` voor de geautomatiseerde deployment.
 
 **Hoe verloopt het netwerkverkeer van een externe client tot de Flask-applicatie in een container?**
-Client → `10.10.20.1:50505` (outside router-1) → Static PAT vertaalt naar `10.123.0.254:5050` →
+Client → `10.10.20.201:50505` (outside router-1) → Static PAT vertaalt naar `10.123.0.254:5050` →
 via SW2 naar ubuntu-te → Docker DNAT-regel (`-p 5050:5050`) stuurt het naar het IP van de container
 op de `docker0`-bridge → Flask luistert op `0.0.0.0:5050`. Het antwoord gaat dezelfde weg terug en
-router-1 vertaalt het bronadres terug naar `10.10.20.1:50505`.
+router-1 vertaalt het bronadres terug naar `10.10.20.201:50505`.
 
 **Welke deploymentmethode is het meest geschikt voor meerdere applicaties op verschillende servers?**
 Containers: één keer bouwen, in een registry zetten en op elke server `docker pull` + `run`. Voor

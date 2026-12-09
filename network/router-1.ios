@@ -1,9 +1,9 @@
 ! =====================================================================
 ! router-1 (CML) - Deel 1 stap 4 / Deel 2 stap 4: netwerkinfrastructuur
-!   Ethernet0/0  outside  10.10.20.1 (via External Connector)
+!   Ethernet0/0  outside  10.10.20.201 (via External Connector)
 !   Ethernet0/1  inside   10.123.0.1/24  -> SW2 -> ubuntu-te 10.123.0.254
 ! Configureren via SSH (de console reageerde niet):
-!   ssh cisco@10.10.20.1   ->  enable  ->  configure terminal  -> plakken
+!   ssh cisco@10.10.20.201   ->  enable  ->  configure terminal  -> plakken
 ! =====================================================================
 !
 ! --- Interfaces: inside / outside voor NAT ---
@@ -13,7 +13,8 @@ interface Ethernet0/0
 !
 interface Ethernet0/1
  description INSIDE - 10.123.0.0/24
- ip address 10.123.0.1 255.255.255.0
+ ! in de sandbox heeft Ethernet0/1 al 192.168.10.1/24 -> 10.123.0.1 als secondary
+ ip address 10.123.0.1 255.255.255.0 secondary
  ip nat inside
  no shutdown
 !

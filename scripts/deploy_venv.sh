@@ -7,11 +7,11 @@
 #   3. beide Flask-applicaties starten in hun virtual environment
 #
 # Gebruik:  ./scripts/deploy_venv.sh
-# Standaard: SSH via Static PAT op router-1 (10.10.20.1:2222 -> ubuntu-te:22)
+# Standaard: SSH via Static PAT op router-1 (10.10.20.201:2222 -> ubuntu-te:22)
 # Aanpassen: SERVER=10.123.0.254 SSH_PORT=22 ./scripts/deploy_venv.sh
 # =====================================================================
 set -e
-SERVER="${SERVER:-10.10.20.1}"
+SERVER="${SERVER:-10.10.20.201}"
 SSH_PORT="${SSH_PORT:-2222}"
 SSH_USER="${SSH_USER:-cisco}"
 REPO_URL="${REPO_URL:-git@github.com:shyldr/flask-deployment.git}"   # privé repo -> deploy key
