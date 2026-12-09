@@ -35,8 +35,7 @@ BASE_DIR="$BASE_DIR" REPO_DIR="$REPO_DIR" bash "$REPO_DIR/scripts/prep_venv.sh"
 echo "== [server] 3. Beide Flask-applicaties starten in hun venv"
 # SECRET_KEY eenmalig genereren en buiten de repo bewaren (chmod 600)
 if [ ! -f "$BASE_DIR/secret.env" ]; then
-    umask 077
-    echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > "$BASE_DIR/secret.env"
+    ( umask 077; echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > "$BASE_DIR/secret.env" )
 fi
 set -a; . "$BASE_DIR/secret.env"; set +a
 export DB_PATH="$BASE_DIR/data/login.db"            # database buiten de repo
