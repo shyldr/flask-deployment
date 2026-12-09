@@ -24,12 +24,14 @@ LABVM ──(10.10.20.0/24)── router-1  Ethernet0/0 10.10.20.1   (outside)
 
 ```
 .
-├── flask_app/               app + templates + static + requirements.txt
-├── flask_app_login/         app + templates + static + requirements.txt + testscripts
+├── flask_app/               app + templates + static + requirements.txt + Dockerfile + .dockerignore
+├── flask_app_login/         idem + testscripts
 ├── scripts/
 │   ├── prep_venv.sh         Deel 1: preparation script (op de server)
 │   ├── deploy_venv.sh       Deel 1: geautomatiseerde deployment (vanaf LABVM)
 │   ├── setup_deploy_key.sh  eenmalig: read-only deploy key voor de privé repo
+│   ├── prep_docker.sh       Deel 2: preparation script Docker (op de server)
+│   ├── deploy_docker.sh     Deel 2: geautomatiseerde Docker-deployment (vanaf LABVM)
 │   ├── test_e2e.sh          end-to-end test (intern en extern)
 │   └── server/              scripts die via SSH op de server lopen
 ├── network/router-1.ios     Dynamic NAT + Static PAT voor router-1
@@ -97,3 +99,94 @@ ssh -p 2222 cisco@10.10.20.1 'ss -lntp | grep -E "5050|5555"'
 ./scripts/test_e2e.sh 10.10.20.1 50505 50555     # extern (vanaf de LABVM)
 ```
 Stoppen: `kill $(cat ~/deploy/run/flask_app.pid)`.
+
+---
+
+# Deel 2 — Deployment met Docker
+
+### 1. Manueel op de LABVM
+```bash
+cd flask_app
+docker build -t flask_app:latest .                       # mind the dot
+docker run -d --name flask_app -p 5050:5050 flask_app:latest
+cd ../flask_app_login
+docker build -t flask_app_login:latest .
+docker run -d --name flask_app_login -p 5555:5555 \
+  -e SECRET_KEY=$(openssl rand -hex 32) \
+  -v login_data:/home/flask_app_login/data flask_app_login:latest
+docker ps ; curl localhost:5050/health ; curl -k https://localhost:5555/health
+```
+De Dockerfiles gebruiken `python:3.12-slim`, installeren eerst `requirements.txt` (aparte cache-laag),
+kopiëren daarna de code en draaien als niet-root gebruiker `appuser`.
+`.dockerignore` houdt `venv/`, `data/`, `*.db`, `.env` en sleutels uit het image.
+
+### 2. Preparation script (op de server)
+`scripts/prep_docker.sh`: folders aanmaken, `docker.io` en `git` installeren indien nodig,
+de Docker-service activeren en starten, en Docker testen met `docker info` en `docker run --rm hello-world`.
+
+### 3. Netwerk en port mapping
+```
+Externe client ──> 10.10.20.1:50505 ──(Static PAT router-1)──> 10.123.0.254:5050
+                                      ──(Docker -p 5050:5050)──> container flask_app:5050
+Externe client ──> 10.10.20.1:50555 ──> 10.123.0.254:5555 ──(-p 5555:5555)──> container flask_app_login:5555
+```
+De router-config blijft dezelfde als in deel 1, want de containers publiceren dezelfde poorten.
+
+### 4. Geautomatiseerde deployment (vanaf de LABVM)
+```bash
+./scripts/deploy_docker.sh
+```
+1. stopt de venv-versie van deel 1 (poorten vrijmaken),
+2. voert `prep_docker.sh` uit,
+3. haalt de laatste versie op uit GitHub,
+4. bouwt beide images (tag `latest` én de git-commit, bv. `flask_app:a1b2c3d`),
+5. verwijdert de vorige containers (`docker rm -f`),
+6. start nieuwe containers met `-p 5050:5050` en `-p 5555:5555`, `--restart unless-stopped`,
+   `SECRET_KEY` uit `~/deploy/secret.env` en de database in het volume `login_data`.
+
+### 5. Testen en een nieuwe versie uitrollen
+```bash
+./scripts/test_e2e.sh 10.10.20.1 50505 50555            # extern
+# wijziging maken -> git commit -> git push -> opnieuw:
+./scripts/deploy_docker.sh
+```
+
+### Container management
+| Actie | Commando |
+|---|---|
+| draaiende containers | `sudo docker ps` |
+| logs | `sudo docker logs -f flask_app` |
+| port mapping | `sudo docker port flask_app` |
+| shell in container | `sudo docker exec -it flask_app sh` |
+| stoppen / starten | `sudo docker stop flask_app` / `sudo docker start flask_app` |
+| images | `sudo docker images` |
+
+---
+
+# Reflectievragen
+
+**Wat zijn de verschillen tussen een virtual environment en een container?**
+Een venv isoleert enkel de Python-pakketten; de interpreter, systeembibliotheken, het netwerk en het
+bestandssysteem worden gedeeld met de server. Een container isoleert een volledige userspace (eigen
+bestandssysteem, processen, netwerk via namespaces, resources via cgroups) en deelt alleen de kernel.
+
+**Welke voordelen biedt Docker voor een reproduceerbare deployment?**
+Het image bevat alles (OS-laag, Python, dependencies, code) en is onveranderlijk: wat op de LABVM werkt,
+werkt identiek op ubuntu-te. Het Dockerfile staat in GitHub (infrastructure as code), images zijn te
+taggen per versie (terugrollen = oude tag starten) en apps op dezelfde host zitten elkaar niet in de weg.
+
+**Welke software moet op de Linux-server geïnstalleerd zijn?**
+venv: `git`, `python3`, `python3-venv`, `python3-pip` (Flask komt in de venv).
+Docker: `git` en de Docker Engine (`docker.io`); Python en Flask zitten in het image.
+In beide gevallen: `openssh-server` voor de geautomatiseerde deployment.
+
+**Hoe verloopt het netwerkverkeer van een externe client tot de Flask-applicatie in een container?**
+Client → `10.10.20.1:50505` (outside router-1) → Static PAT vertaalt naar `10.123.0.254:5050` →
+via SW2 naar ubuntu-te → Docker DNAT-regel (`-p 5050:5050`) stuurt het naar het IP van de container
+op de `docker0`-bridge → Flask luistert op `0.0.0.0:5050`. Het antwoord gaat dezelfde weg terug en
+router-1 vertaalt het bronadres terug naar `10.10.20.1:50505`.
+
+**Welke deploymentmethode is het meest geschikt voor meerdere applicaties op verschillende servers?**
+Containers: één keer bouwen, in een registry zetten en op elke server `docker pull` + `run`. Voor
+meerdere containers op één host Docker Compose, over meerdere servers een orchestrator zoals
+Kubernetes, aangestuurd door een CI/CD-pipeline. Een venv vraagt per server dezelfde OS- en Python-versie.
