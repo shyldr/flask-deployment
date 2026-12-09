@@ -31,11 +31,13 @@ echo "== [prep-docker] 3. Docker-service activeren en starten"
 if [ -d /run/systemd/system ]; then
     sudo systemctl enable --now docker
     systemctl is-active docker
-else                                    # systemen zonder systemd
-    sudo service docker status >/dev/null 2>&1 || sudo service docker start
-    for i in $(seq 1 20); do sudo docker info >/dev/null 2>&1 && break; sleep 1; done
+elif ! sudo docker info >/dev/null 2>&1; then   # systemen zonder systemd
+    sudo service docker start 2>/dev/null || \
+        sudo sh -c "nohup dockerd > $BASE_DIR/logs/dockerd.log 2>&1 &"
 fi
-id -nG "$USER" | grep -qw docker || sudo usermod -aG docker "$USER"
+for i in $(seq 1 30); do sudo docker info >/dev/null 2>&1 && break; sleep 1; done
+ME="${USER:-$(id -un)}"
+id -nG "$ME" | grep -qw docker || sudo usermod -aG docker "$ME"
 
 echo "== [prep-docker] 4. Werking van Docker controleren"
 sudo docker version --format '   Client {{.Client.Version}} / Server {{.Server.Version}}'
