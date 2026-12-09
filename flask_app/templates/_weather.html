@@ -10,4 +10,4 @@
   <input name="lon" placeholder="Lon" value="{{ lon }}" size="8">
   <button type="submit">Toon</button>
 </form>
-<small>Bron: Open-Meteo API</small>
+<small>Bron: {{ weather.source if weather else "Open-Meteo / MET Norway" }} API</small>
