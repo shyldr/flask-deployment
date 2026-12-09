@@ -10,6 +10,7 @@
 # Gebruik:  bash scripts/prep_venv.sh            (vanuit de repo-map)
 # =====================================================================
 set -e
+umask 022                                           # geen world-writable mappen
 
 BASE_DIR="${BASE_DIR:-$HOME/deploy}"                # alles van de deployment
 REPO_DIR="${REPO_DIR:-$BASE_DIR/flask-deployment}"  # GitHub-repo (code)
@@ -39,6 +40,10 @@ for APP in $APPS; do
 
     echo "== [prep] 3. Dependencies installeren ($APP/requirements.txt)"
     "$VENV/bin/python" -m pip install --quiet --upgrade pip
+    if [ ! -f "$REPO_DIR/$APP/requirements.txt" ]; then
+        echo "   LET OP: $REPO_DIR/$APP/requirements.txt niet gevonden (repo nog niet gecloned?) -> overgeslagen"
+        continue
+    fi
     "$VENV/bin/python" -m pip install --quiet -r "$REPO_DIR/$APP/requirements.txt"
 
     echo "== [prep] 4. Controle $APP"

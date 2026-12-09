@@ -1,6 +1,7 @@
 #!/bin/bash
 # Wordt door scripts/deploy_venv.sh (LABVM) via SSH op de server uitgevoerd.
 set -e
+umask 022                                           # geen world-writable mappen
 BASE_DIR="${BASE_DIR:-$HOME/deploy}"
 REPO_DIR="$BASE_DIR/flask-deployment"
 REPO_URL="${REPO_URL:?REPO_URL ontbreekt}"
