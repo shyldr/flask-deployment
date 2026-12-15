@@ -30,7 +30,7 @@ op_server "
         git -C $R pull --ff-only origin $BRANCH
     else
         echo '   eerste keer -> git clone'
-        git clone --branch $BRANCH $REPO_URL $R
+        GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new' git clone --branch $BRANCH $REPO_URL $R
     fi
     git -C $R log --oneline -1"
 

@@ -26,7 +26,7 @@ titel "1+2. Laatste versie ophalen en preparation script uitvoeren"
 op_server "
     set -e
     if [ -d $R/.git ]; then git -C $R pull --ff-only origin $BRANCH
-    else git clone --branch $BRANCH $REPO_URL $R; fi
+    else GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new' git clone --branch $BRANCH $REPO_URL $R; fi
     git -C $R log --oneline -1
     bash $R/server/prep_docker.sh"
 
