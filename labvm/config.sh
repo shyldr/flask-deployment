@@ -29,8 +29,12 @@ REPO_DIR_ON_SERVER='~/flask-deployment'
 # SSH-opties: één verbinding hergebruiken (ControlMaster), zodat je een
 # eventueel wachtwoord maar één keer typt en het script sneller loopt.
 mkdir -p "$HOME/.ssh"
-SSH_OPTS=(-p "$SSH_PORT" -o StrictHostKeyChecking=accept-new
-          -o ControlMaster=auto -o ControlPath="$HOME/.ssh/cm-%r@%h:%p" -o ControlPersist=120)
+SSH_OPTS=(-p "$SSH_PORT" -o StrictHostKeyChecking=accept-new)
+# ControlMaster werkt niet in Git Bash op Windows (MINGW/MSYS): daar zonder
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) ;;
+    *) SSH_OPTS+=(-o ControlMaster=auto -o ControlPath="$HOME/.ssh/cm-%r@%h:%p" -o ControlPersist=120) ;;
+esac
 
 # op_server <commando>: voert een commando uit OP DE SERVER (via SSH)
 op_server() {
