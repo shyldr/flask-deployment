@@ -52,19 +52,22 @@ cml/flask_deploy_lab.yaml  CML-topologie
 docs/                   UITLEG.md, TESTRESULTATEN.md, DEMO_SPIEKBRIEF.md
 ```
 
-## Alles vanaf nul (lege sandbox) met één script
+## Alles vanaf nul met één script
 
-1. CML: **Dashboard → Import** → [`cml/flask_deploy_lab.yaml`](cml/flask_deploy_lab.yaml) → **Start Lab**
-   (router-1 en ubuntu-te krijgen automatisch IP's, NAT/PAT, DNS en gebruiker).
-2. Op LABVM (VPN aan):
-   ```bash
-   git clone https://github.com/shyldr/flask-deployment.git && cd flask-deployment
-   ./labvm/setup_alles.sh          # of: ./labvm/setup_alles.sh venv
-   ```
-   Het script zet je SSH-sleutel op de server (de allereerste keer 1x serverwachtwoord),
-   maakt een deploy key op de server, zet die met `gh` op GitHub (of toont hem om te plakken)
-   en start `deploy_docker.sh`. Daarna draait alles op `10.10.20.201:50505` en `:50555`.
-   Accounts uit een vorige sandbox zijn weg, tenzij je een backup uit `~/flask_backup/` terugzet.
+Op LABVM/laptop (Git Bash, VPN naar de sandbox aan, `gh auth login` gedaan):
+```bash
+git clone https://github.com/shyldr/flask-deployment.git && cd flask-deployment
+./labvm/setup_alles.sh          # Docker   (./labvm/setup_alles.sh venv  voor deel 1)
+```
+Je typt alleen het **CML-wachtwoord** van de sandbox. Het script:
+1. wist via de CML REST API het lab "Flask Deploy Week 8" (stop, wipe, delete) en importeert
+   `cml/flask_deploy_lab.json` opnieuw, met jouw publieke SSH-sleutel in de cloud-init van
+   ubuntu-te; router-1 krijgt zijn IP's, NAT/PAT en SSH uit de startconfiguratie;
+2. wacht tot ubuntu-te via `10.10.20.201:2222` bereikbaar is;
+3. maakt een deploy key op de server en zet die met `gh` read-only op GitHub;
+4. start `deploy_docker.sh` (of `deploy_venv.sh`) en `test_e2e.sh` extern.
+
+Accounts uit het vorige lab zijn weg (nieuwe server), tenzij je een backup terugzet.
 
 ## Installatie met Python venv (deel 1)
 

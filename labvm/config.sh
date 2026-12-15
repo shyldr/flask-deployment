@@ -13,6 +13,11 @@ SERVER_USER="${SERVER_USER:-cisco}"
 SERVER_HOST="${SERVER_HOST:-10.10.20.201}"
 SSH_PORT="${SSH_PORT:-2222}"
 
+# CML-controller van de sandbox (REST API) en de naam van het lab
+CML_HOST="${CML_HOST:-10.10.20.161}"
+CML_USER="${CML_USER:-developer}"
+LAB_TITLE="${LAB_TITLE:-Flask Deploy Week 8}"
+
 # Adressen voor de tests
 SERVER_IP="${SERVER_IP:-10.123.0.254}"          # intern adres van ubuntu-te
 ROUTER_EXT_IP="${ROUTER_EXT_IP:-10.10.20.201}"  # buiten-adres van router-1

@@ -100,11 +100,12 @@ oude containers alleen verwijderen **als ze bestaan** (`docker ps -a --format '{
 Zonder die controle geeft een tweede uitvoering: *"Conflict. The container name is already in use"*.
 
 ### labvm/setup_alles.sh (alles vanaf nul)
-1. SSH-sleutel van LABVM op de server (`ssh-copy-id`, enkel de eerste keer het wachtwoord) →
-2. deploy key maken op de server (`ssh-keygen`) →
-3. als de server de repo nog niet kan lezen (`git ls-remote`): de sleutel op GitHub zetten met `gh repo deploy-key add` (read-only) →
-4. `deploy_docker.sh` (of `deploy_venv.sh`). Bestaat iets al, dan wordt die stap overgeslagen.
-Wat níet in het script zit: de router en het IP van de server. Die staan als startconfiguratie in `cml/flask_deploy_lab.yaml`.
+0. **CML REST API** (`curl` naar `https://10.10.20.161/api/v0`): `POST /authenticate` (token), lab zoeken (`GET /labs`, `lab_title`), `PUT stop`, `PUT wipe`, `DELETE`, dan `POST /import` met `cml/flask_deploy_lab.json` (mijn publieke sleutel wordt in de cloud-init van ubuntu-te gezet) en `PUT start`.
+1. Wachten tot `ssh -p 2222 cisco@10.10.20.201` werkt (BatchMode = zonder wachtwoord).
+2. Deploy key maken op de server (`ssh-keygen`).
+3. Kan de server de repo niet lezen (`git ls-remote`), dan `gh repo deploy-key add` (read-only).
+4. `deploy_docker.sh` (of `deploy_venv.sh`) en `test_e2e.sh` tegen het externe adres.
+Het enige wat je typt is het CML-wachtwoord (`read -s`: niet zichtbaar, niet bewaard).
 
 ### labvm/status.sh · labvm/show_db.sh · labvm/test_e2e.sh
 Status: commits, processen, poorten, images, containers, volumes, logs, curl-codes, aantal gebruikers.
