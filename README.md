@@ -41,6 +41,7 @@ server/                 scripts die OP DE SERVER draaien
   start_venv.sh <app>   één app starten met nohup (PID in ~/flask_run)
   stop_venv.sh  <app>   één app stoppen via het PID-bestand
   backup_db.sh          backup van users.db (venv én Docker-volume)
+  show_db.sh            gebruikers in de login-database (venv én Docker)
 labvm/                  scripts die OP LABVM draaien (en via SSH de server besturen)
   config.sh             IP's, poorten, repo-URL, SSH-instellingen
   setup_alles.sh        ALLES VANAF NUL: CML-lab wissen/importeren/starten + deployment
