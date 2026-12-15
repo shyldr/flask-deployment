@@ -1,14 +1,25 @@
+# .dockerignore: wat NIET mee in het Docker-image gaat bij "COPY . ."
+# (.gitignore = wat niet in GitHub gaat; dit bestand = wat niet in het image gaat)
+
+# Python-omgevingen en cache: het image installeert zelf zijn pakketten
 venv/
 .venv/
 __pycache__/
 *.pyc
+
+# Data en databases: horen in het volume, niet vast in het image
 data/
-.git/
 *.db
+
+# Runtime-bestanden en geheimen
 *.log
 *.pid
 .env
 *.key
 *.pem
+
+# Niet nodig in de container
+.git/
 Dockerfile
 .dockerignore
+test_*.sh

@@ -1,0 +1,68 @@
+! =====================================================================
+! router/router-1_nat.txt  -  NAT/PAT-configuratie voor router-1 (Cisco IOS)
+! Waar: in de console van router-1 in CML (of via SSH: ssh cisco@10.10.20.201)
+! Hoe:  enable  ->  configure terminal  ->  de blokken hieronder plakken
+! (In cml/flask_deploy_lab.yaml staat dit al als startconfiguratie.)
+!
+! Invulvelden (mijn waarden):
+!   BUITEN-interface  = Ethernet0/0   10.10.20.201/24  (sandbox-netwerk, naar internet)
+!   BINNEN-interface  = Ethernet0/1   10.123.0.1/24    (intern netwerk met de server)
+!   Linux-server      = 10.123.0.254  (ubuntu-te)
+!   Gateway sandbox   = 10.10.20.254
+! =====================================================================
+
+! --- 1. Interfaces: welke kant is binnen, welke buiten? ---
+interface Ethernet0/0
+ description BUITEN - sandbox 10.10.20.0/24
+ ip address 10.10.20.201 255.255.255.0
+ ! "outside": hier komen vertaalde (publieke) adressen naar buiten
+ ip nat outside
+ no shutdown
+!
+interface Ethernet0/1
+ description BINNEN - 10.123.0.0/24
+ ip address 10.123.0.1 255.255.255.0
+ ! "inside": privé-adressen die vertaald moeten worden
+ ip nat inside
+ no shutdown
+!
+! --- 2. Route naar buiten en DNS ---
+! standaardroute: alles wat niet lokaal is, gaat naar de gateway van de sandbox
+ip route 0.0.0.0 0.0.0.0 10.10.20.254
+! de sandbox laat enkel OpenDNS toe
+ip name-server 208.67.222.222
+!
+! --- 3. Dynamic NAT / PAT (overload): de server krijgt internet ---
+! access-list 1 = WELKE bronadressen vertaald mogen worden (het hele binnennetwerk)
+access-list 1 permit 10.123.0.0 0.0.0.255
+! vertaal die naar het adres van Ethernet0/0; "overload" = PAT: veel interne
+! adressen delen één buitenadres, de router onderscheidt ze aan de bronpoort
+ip nat inside source list 1 interface Ethernet0/0 overload
+!
+! --- 4. Static PAT (port forwarding): de apps zijn van buitenaf bereikbaar ---
+! buiten 10.10.20.201:50505 -> binnen 10.123.0.254:5050  (flask_app)
+!   (5050 zelf is extern gereserveerd in CML, daarom 50505)
+ip nat inside source static tcp 10.123.0.254 5050 interface Ethernet0/0 50505
+! buiten 10.10.20.201:50555 -> binnen 10.123.0.254:5555  (flask_app_login, HTTPS)
+ip nat inside source static tcp 10.123.0.254 5555 interface Ethernet0/0 50555
+! buiten 10.10.20.201:2222  -> binnen 10.123.0.254:22    (SSH naar de server vanaf LABVM)
+ip nat inside source static tcp 10.123.0.254 22 interface Ethernet0/0 2222
+!
+end
+! opslaan, zodat het een herstart overleeft:
+write memory
+!
+! --- 5. Controle ---
+! show ip interface brief                  -> beide interfaces up/up met het juiste IP
+! show ip route                            -> S* 0.0.0.0/0 via 10.10.20.254
+! show running-config | include nat        -> inside/outside + 4 NAT-regels
+! show ip nat translations                 -> actieve vertalingen (tcp = static PAT,
+!                                             icmp/udp/tcp met hoge poorten = dynamic PAT)
+! show ip nat statistics                   -> hits/misses, inside/outside interfaces
+!
+! Externe poort van één app wijzigen (vraag 20), bv. flask_app 50505 -> 50506:
+!   configure terminal
+!   no ip nat inside source static tcp 10.123.0.254 5050 interface Ethernet0/0 50505
+!   ip nat inside source static tcp 10.123.0.254 5050 interface Ethernet0/0 50506
+!   end
+!   (en in labvm/config.sh APP_EXT_PORT=50506; de server en Docker blijven ongewijzigd)

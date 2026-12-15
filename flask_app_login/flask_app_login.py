@@ -8,7 +8,16 @@
 #       last_login, num_logins) en pagina om het wachtwoord te wijzigen.
 #   TEST /delete/all            alle testrecords wissen
 #
-# Draait via HTTPS (self-signed "adhoc" certificaat) op poort 5555.
+# Draait via HTTPS (self-signed "adhoc" certificaat) op poort 5555,
+# zoals flask_app_login.py van de docent (yroosel/PythonExperiments).
+#
+# Deployment-instellingen (omgevingsvariabelen, NIET in git):
+#   DATABASE_PATH  pad naar de SQLite-database (standaard data/users.db naast deze code)
+#                  venv:   ~/flask_data/login/users.db   (buiten de repo-map)
+#                  Docker: /app/data/users.db            (named volume flask_login_data)
+#   SECRET_KEY     sleutel om de sessie-cookies te ondertekenen
+#   PORT           luisterpoort (standaard 5555)
+#   SSL            "off" = gewoon HTTP (standaard: HTTPS adhoc)
 import datetime
 import hashlib
 import hmac
@@ -21,12 +30,16 @@ from flask import (Flask, flash, redirect, render_template, request, session,
                    url_for)
 
 app = Flask(__name__)
+# Geen hardcoded sleutel in git. Zonder SECRET_KEY: tijdelijke random sleutel
+# (dan zijn alle sessies ongeldig na een herstart, accounts blijven wel bestaan).
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_NAME = os.environ.get("DB_PATH", os.path.join(BASE_DIR, "data", "user.db"))
+# DATABASE_PATH (DB_PATH = oude naam, nog aanvaard)
+DB_NAME = (os.environ.get("DATABASE_PATH") or os.environ.get("DB_PATH")
+           or os.path.join(BASE_DIR, "data", "users.db"))
 PBKDF2_ITERATIONS = 200_000
 
 
@@ -42,7 +55,7 @@ def get_db():
 def init_db():
     """Maakt de database en tabellen aan als ze nog niet bestaan
     (eerste start, Docker-container, CI/CD ...)."""
-    os.makedirs(os.path.dirname(DB_NAME), exist_ok=True)
+    os.makedirs(os.path.dirname(DB_NAME) or ".", exist_ok=True)   # map aanmaken als die ontbreekt
     db = get_db()
     db.execute("""
         CREATE TABLE IF NOT EXISTS USER_PLAIN (
@@ -283,7 +296,7 @@ def logout():
 
 @app.route("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "app": "flask_app_login", "database": DB_NAME}
 
 
 init_db()
@@ -294,4 +307,5 @@ init_db()
 if __name__ == "__main__":
     # SSL=off om zonder HTTPS te draaien (bv. achter een reverse proxy)
     ssl = None if os.environ.get("SSL", "adhoc") == "off" else "adhoc"
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5555)), ssl_context=ssl)
+    # 0.0.0.0: bereikbaar van buitenaf / via Docker -p.  debug=False: 1 proces, PID klopt.
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5555)), ssl_context=ssl, debug=False)

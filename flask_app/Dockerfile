@@ -1,23 +1,29 @@
-# Docker image voor flask_app (microweb app)
-# Bouwen:  docker build -t flask_app:latest .      (mind the dot)
-# Starten: docker run -d -p 5050:5050 --name flask_app flask_app:latest
+# Dockerfile voor flask_app (microweb app met datum/tijd, weer en kaart)
+# Bouwen (in de map flask_app):  sudo docker build -t flask-app-image .
+# Starten:                       sudo docker run -d --name flask-app -p 5050:5050 flask-app-image
+# Naamgeving zoals in de cursus (sample-app-image / sample-app).
+
+# Basis-image: een kleine Debian-Linux met Python 3.12 al geïnstalleerd
 FROM python:3.12-slim
 
-ENV PYTHONUNBUFFERED=1
-WORKDIR /home/microweb_app
+# Werkmap in de container; alle volgende commando's draaien hier
+WORKDIR /app
 
-# Eerst requirements: deze laag wordt gecachet zolang requirements.txt niet wijzigt
+# Python-output niet bufferen: print/log verschijnt meteen in "docker logs"
+ENV PYTHONUNBUFFERED=1
+
+# Eerst ENKEL requirements.txt kopiëren en installeren.
+# Docker bewaart elke stap als laag (build-cache): zolang requirements.txt niet
+# wijzigt, hergebruikt een nieuwe build deze laag en moet pip niets opnieuw downloaden.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY ./static    ./static/
-COPY ./templates ./templates/
-COPY ./flask_app.py .
+# Daarna de rest van de code (app, templates, static). Wijzigt enkel de code,
+# dan wordt alleen vanaf hier opnieuw gebouwd. .dockerignore houdt rommel buiten.
+COPY . .
 
-# Niet als root draaien (security)
-RUN useradd --create-home appuser
-USER appuser
-
+# Documenteert dat de app op poort 5050 luistert (publiceert NIETS; dat doet "docker run -p")
 EXPOSE 5050
-HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5050/health')" || exit 1
+
+# Het commando dat draait bij het STARTEN van de container (niet bij het bouwen)
 CMD ["python", "flask_app.py"]

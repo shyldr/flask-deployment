@@ -1,19 +1,23 @@
-# Python
+# .gitignore: wat NIET in GitHub mag
+# (.dockerignore per app = wat niet in het Docker-image gaat)
+
+# Python-omgevingen en cache (worden op de server opnieuw gemaakt)
 venv/
 .venv/
-.*_venv/
 __pycache__/
 *.pyc
 
-# Runtime-bestanden van de deployment
-*.log
-*.pid
-
-# Geheimen en databases horen NIET in GitHub
+# Data: de login-database staat buiten de repo (venv) of in een volume (Docker)
 data/
 *.db
 *.sqlite
 *.sqlite3
+
+# Runtime-bestanden
+*.log
+*.pid
+
+# Geheimen
 .env
 *.env
 *.pem

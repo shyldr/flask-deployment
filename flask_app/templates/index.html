@@ -10,7 +10,7 @@
 <body>
   {% include "_nav.html" %}
   <h1>Called via IP Gateway: {{ request.remote_addr }}</h1>
-  <p class="card"><strong>Versie 3</strong> – wijziging via GitHub, opnieuw gedeployed met Docker (9 december)</p>
+  <p class="card" id="version"><strong>{{ version }}</strong> – flask_app, uitgerold vanuit GitHub</p>
 
   <div class="card">
     <h2>Current date and time</h2>

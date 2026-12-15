@@ -4,6 +4,12 @@
 #   3. actueel weerbericht (Open-Meteo API, geen API-key nodig;
 #      fallback: MET Norway API wanneer Open-Meteo niet bereikbaar is)
 # Gebaseerd op: https://github.com/yroosel/PythonExperiments/tree/main/flask_app
+#
+# Deployment:
+#   - luistert op 0.0.0.0 (alle netwerkkaarten), poort 5050 (zoals sample_app van de cursus)
+#   - debug=False: de debug-reloader start 2 processen, dan klopt het PID-bestand niet meer
+#   - APP_VERSION hieronder is de zichtbare versie op de startpagina
+#     (demo: "Versie 1" -> "Versie 2", commit + push, opnieuw deployen)
 import datetime
 import os
 from zoneinfo import ZoneInfo
@@ -12,6 +18,9 @@ import requests
 from flask import Flask, render_template, request
 
 microweb_app = Flask(__name__)
+
+# Zichtbaar versienummer op de startpagina en in /health
+APP_VERSION = "Versie 1"
 
 # Standaardlocatie: Brussel (aan te passen via ?city=..&lat=..&lon=..)
 DEFAULT_CITY = os.environ.get("CITY", "Brussel")
@@ -110,6 +119,7 @@ def main():
     return render_template(
         "index.html",
         datetime_now=datetime.datetime.now(TZ).strftime("%d/%m/%Y %H:%M:%S"),
+        version=APP_VERSION,
         city=city, lat=lat, lon=lon,
         weather=get_weather(lat, lon),
     )
@@ -135,8 +145,10 @@ def weather():
 
 @microweb_app.route("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "app": "flask_app", "version": APP_VERSION}
 
 
 if __name__ == "__main__":
-    microweb_app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5050)))
+    # 0.0.0.0 = luister op alle netwerkkaarten. Met 127.0.0.1 zou de app enkel
+    # bereikbaar zijn vanop de machine zelf (of, in Docker, vanuit de container zelf).
+    microweb_app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5050)), debug=False)
