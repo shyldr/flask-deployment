@@ -1,199 +1,116 @@
-# flask-deployment — Automated Deployment of Flask Applications
+# flask-deployment: Automated Deployment of Flask Applications
 
-Portfolio week 8. Twee Flask-applicaties worden vanuit deze **privé** GitHub-repository
-automatisch gedeployed op de Linux-server **ubuntu-te** (10.123.0.254) in CML.
+Twee Flask-apps, automatisch gedeployed vanuit deze **privé** GitHub-repo op de
+Linux-server **ubuntu-te** (10.123.0.254) in Cisco CML, eerst met een **Python venv**
+(deel 1) en daarna met **Docker** (deel 2). De login-database blijft bewaard bij elke
+nieuwe deployment (persistente data).
 
-| Applicatie | Beschrijving | Poort op server | Extern (Static PAT op router-1) |
+| App | Wat ze doet | Poort op de server | Extern (Static PAT op router-1) |
 |---|---|---|---|
-| `flask_app` | Microweb app: IP-gateway van de client, datum/tijd, kaart, weerbericht | 5050 (HTTP) | `http://10.10.20.201:50505` |
-| `flask_app_login` | Signup/login (API v1/v2 + webformulieren), SQLite, salted PBKDF2-hashes | 5555 (HTTPS, self-signed) | `https://10.10.20.201:50555` |
+| `flask_app` | startpagina met IP van de client, versienummer, datum/tijd, weer, kaart | 5050 (HTTP) | `http://10.10.20.201:50505` |
+| `flask_app_login` | account aanmaken, inloggen, wachtwoord wijzigen (SQLite, gehashte wachtwoorden) | 5555 (HTTPS, zelf-ondertekend) | `https://10.10.20.201:50555` |
 
-Poort 5050 is op router-1 gereserveerd, daarom extern **50505**.
+Poort 5050 is extern gereserveerd in CML, daarom gebruikt de cursus extern **50505**.
 
-## Topologie
-
-```
-LABVM ──(10.10.20.0/24)── router-1  Ethernet0/0 10.10.20.201   (outside)
-                          │         Dynamic NAT (PAT) + Static PAT
-                          router-1  Ethernet0/1 10.123.0.1   (inside)
-                          │
-                          SW2 ── ubuntu-te 10.123.0.254  (Flask / Docker)
-```
-
-## Inhoud van de repository
+## Netwerk
 
 ```
-.
-├── flask_app/               app + templates + static + requirements.txt + Dockerfile + .dockerignore
-├── flask_app_login/         idem + testscripts
-├── scripts/
-│   ├── prep_venv.sh         Deel 1: preparation script (op de server)
-│   ├── deploy_venv.sh       Deel 1: geautomatiseerde deployment (vanaf LABVM)
-│   ├── setup_deploy_key.sh  eenmalig: read-only deploy key voor de privé repo
-│   ├── prep_docker.sh       Deel 2: preparation script Docker (op de server)
-│   ├── deploy_docker.sh     Deel 2: geautomatiseerde Docker-deployment (vanaf LABVM)
-│   ├── test_e2e.sh          end-to-end test (intern en extern)
-│   └── server/              scripts die via SSH op de server lopen
-├── network/router-1.ios     Dynamic NAT + Static PAT voor router-1
-└── .gitignore               geen venv, logs, databases, .env of sleutels in GitHub
+LABVM / laptop (VPN) ──> router-1 Ethernet0/0 10.10.20.201 (buiten)
+                         router-1 Ethernet0/1 10.123.0.1/24 (binnen)
+                              │  Dynamic PAT (overload) + Static PAT
+                              SW2
+                           ┌──┴───────────────┐
+            ubuntu-te 10.123.0.254      client-1 10.123.0.10 (Alpine)
+```
+De volledige topologie staat in [`cml/flask_deploy_lab.yaml`](cml/flask_deploy_lab.yaml)
+(importeren in CML: Dashboard → Import). De routerconfiguratie met uitleg staat in
+[`router/router-1_nat.txt`](router/router-1_nat.txt).
+
+## Mappenstructuur
+
+```
+flask_app/              app + templates + static + requirements.txt + Dockerfile + .dockerignore
+flask_app_login/        idem (database NIET in de repo)
+server/                 scripts die OP DE SERVER draaien
+  settings.sh           alle paden, poorten en namen op één plek
+  prep_venv.sh          deel 1: software, mappen, venv's, pip install
+  prep_docker.sh        deel 2: Docker installeren/starten/testen
+  start_venv.sh <app>   één app starten met nohup (PID in ~/flask_run)
+  stop_venv.sh  <app>   één app stoppen via het PID-bestand
+  backup_db.sh          backup van users.db (venv én Docker-volume)
+labvm/                  scripts die OP LABVM draaien (en via SSH de server besturen)
+  config.sh             IP's, poorten, repo-URL, SSH-instellingen
+  setup_ssh_key.sh      eenmalig: inloggen zonder wachtwoord (ssh-keygen + ssh-copy-id)
+  deploy_venv.sh        deel 1: volledige deployment met venv
+  deploy_docker.sh      deel 2: volledige deployment met Docker
+  status.sh             alles in één oogopslag
+  show_db.sh            gebruikers in de login-database
+  test_e2e.sh           end-to-end test (intern of extern)
+router/router-1_nat.txt Cisco IOS NAT/PAT-commando's met uitleg
+cml/flask_deploy_lab.yaml  CML-topologie
+docs/                   UITLEG.md, TESTRESULTATEN.md, DEMO_SPIEKBRIEF.md
 ```
 
-## Opmerkingen DevNet CML-sandbox (9 december)
+## Installatie met Python venv (deel 1)
 
-- Outside-adres van router-1 is **10.10.20.201** (niet 10.10.20.1).
-- Ethernet0/1 heeft primair 192.168.10.1/24; ubuntu-te zit in 10.123.0.0/24, daarom `ip address 10.123.0.1 255.255.255.0 secondary`.
-- De sandbox laat enkel DNS via OpenDNS toe: op ubuntu-te `DNS=208.67.222.222 208.67.220.220` in `/etc/systemd/resolved.conf.d/lab-dns.conf`.
-- Het filter blokkeert `security.ubuntu.com` en `api.open-meteo.com` (weerbericht toont daarom "niet beschikbaar").
-
-## Geheimen en data
-
-- `login.db` staat **niet** in de repo maar in `~/deploy/data/` op de server (`DB_PATH`).
-- `SECRET_KEY` wordt op de server gegenereerd in `~/deploy/secret.env` (chmod 600).
-- De deploy key (`~/.ssh/flask_deploy_key`) blijft op de server; enkel de publieke sleutel staat in GitHub.
-- `.gitignore` sluit `*.db`, `.env`, `*.key`, `*.pem`, `venv/`, `*.log`, `*.pid` uit.
-
----
-
-# Deel 1 — Deployment met Python venv
-
-### 1. Manueel testen op de LABVM
+Op LABVM (Linux of Git Bash op Windows):
 ```bash
-cd flask_app
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python flask_app.py                  # http://localhost:5050
-deactivate
+git clone https://github.com/shyldr/flask-deployment.git && cd flask-deployment
+./labvm/setup_ssh_key.sh      # eenmalig, vraagt 1x het serverwachtwoord
+./labvm/deploy_venv.sh
 ```
-Idem voor `flask_app_login` (`python flask_app_login.py` → `https://localhost:5555`).
-
-### 2. Eenmalig: toegang tot de privé repo vanaf ubuntu-te
+Manueel op een server (wat het script doet):
 ```bash
-scp -P 2222 scripts/setup_deploy_key.sh cisco@10.10.20.201:   # ubuntu-te via Static PAT
-ssh -p 2222 cisco@10.10.20.201 bash setup_deploy_key.sh       # toont de publieke sleutel
+git clone git@github.com:shyldr/flask-deployment.git ~/flask-deployment
+bash ~/flask-deployment/server/prep_venv.sh            # venv's in ~/venvs/<app>
+bash ~/flask-deployment/server/start_venv.sh flask_app
+bash ~/flask-deployment/server/start_venv.sh flask_app_login
 ```
-Voeg de publieke sleutel toe in GitHub: *Settings → Deploy keys → Add deploy key* (zonder write access).
 
-### 3. Router-1 configureren
-Plak [network/router-1.ios](network/router-1.ios) via SSH op router-1.
-Controle op ubuntu-te: `ping -c3 8.8.8.8` en `git ls-remote git@github.com:shyldr/flask-deployment.git`.
+## Installatie met Docker (deel 2)
 
-### 4. Geautomatiseerde deployment (vanaf de LABVM)
 ```bash
-git clone git@github.com:shyldr/flask-deployment.git && cd flask-deployment
-./scripts/deploy_venv.sh
+./labvm/deploy_docker.sh
 ```
-Het script logt via SSH in op ubuntu-te en:
-1. stopt een eventuele vorige versie (PID-bestanden),
-2. haalt de laatste versie op uit GitHub (`git clone` of `git fetch` + `reset --hard`),
-3. voert `scripts/prep_venv.sh` uit (folders, venv per app, `pip install -r requirements.txt`),
-4. start beide apps met `nohup … > log 2>&1 &` en bewaart de PID.
-
-Structuur op de server:
-```
-~/deploy/
-├── flask-deployment/    code uit GitHub
-├── venvs/flask_app/     venv (buiten de repo)
-├── venvs/flask_app_login/
-├── data/login.db        database (chmod 700 map)
-├── logs/*.log   run/*.pid   secret.env
-```
-
-### 5. Testen
+Manueel op de server:
 ```bash
-ssh -p 2222 cisco@10.10.20.201 'ss -lntp | grep -E "5050|5555"'
-./scripts/test_e2e.sh 10.123.0.254 5050 5555     # intern (vanaf client-1 / server-1)
-./scripts/test_e2e.sh 10.10.20.201 50505 50555     # extern (vanaf de LABVM)
-```
-Stoppen: `kill $(cat ~/deploy/run/flask_app.pid)`.
-
----
-
-# Deel 2 — Deployment met Docker
-
-### 1. Manueel op de LABVM
-```bash
-cd flask_app
-docker build -t flask_app:latest .                       # mind the dot
-docker run -d --name flask_app -p 5050:5050 flask_app:latest
-cd ../flask_app_login
-docker build -t flask_app_login:latest .
-docker run -d --name flask_app_login -p 5555:5555 \
-  -e SECRET_KEY=$(openssl rand -hex 32) \
-  -v login_data:/home/flask_app_login/data flask_app_login:latest
-docker ps ; curl localhost:5050/health ; curl -k https://localhost:5555/health
-```
-De Dockerfiles gebruiken `python:3.12-slim`, installeren eerst `requirements.txt` (aparte cache-laag),
-kopiëren daarna de code en draaien als niet-root gebruiker `appuser`.
-`.dockerignore` houdt `venv/`, `data/`, `*.db`, `.env` en sleutels uit het image.
-
-### 2. Preparation script (op de server)
-`scripts/prep_docker.sh`: folders aanmaken, `docker.io` en `git` installeren indien nodig,
-de Docker-service activeren en starten, en Docker testen met `docker info` en `docker run --rm hello-world`.
-
-### 3. Netwerk en port mapping
-```
-Externe client ──> 10.10.20.201:50505 ──(Static PAT router-1)──> 10.123.0.254:5050
-                                      ──(Docker -p 5050:5050)──> container flask_app:5050
-Externe client ──> 10.10.20.201:50555 ──> 10.123.0.254:5555 ──(-p 5555:5555)──> container flask_app_login:5555
-```
-De router-config blijft dezelfde als in deel 1, want de containers publiceren dezelfde poorten.
-
-### 4. Geautomatiseerde deployment (vanaf de LABVM)
-```bash
-./scripts/deploy_docker.sh
-```
-1. stopt de venv-versie van deel 1 (poorten vrijmaken),
-2. voert `prep_docker.sh` uit,
-3. haalt de laatste versie op uit GitHub,
-4. bouwt beide images (tag `latest` én de git-commit, bv. `flask_app:a1b2c3d`),
-5. verwijdert de vorige containers (`docker rm -f`),
-6. start nieuwe containers met `-p 5050:5050` en `-p 5555:5555`, `--restart unless-stopped`,
-   `SECRET_KEY` uit `~/deploy/secret.env` en de database in het volume `login_data`.
-
-### 5. Testen en een nieuwe versie uitrollen
-```bash
-./scripts/test_e2e.sh 10.10.20.201 50505 50555            # extern
-# wijziging maken -> git commit -> git push -> opnieuw:
-./scripts/deploy_docker.sh
+cd ~/flask-deployment
+sudo docker build -t flask-app-image flask_app
+sudo docker build -t flask-app-login-image flask_app_login
+sudo docker run -d --name flask-app --restart unless-stopped -p 5050:5050 flask-app-image
+sudo docker run -d --name flask-app-login --restart unless-stopped -p 5555:5555 \
+     -v flask_login_data:/app/data -e DATABASE_PATH=/app/data/users.db \
+     --env-file ~/flask_secret.env flask-app-login-image
 ```
 
-### Container management
-| Actie | Commando |
-|---|---|
-| draaiende containers | `sudo docker ps` |
-| logs | `sudo docker logs -f flask_app` |
-| port mapping | `sudo docker port flask_app` |
-| shell in container | `sudo docker exec -it flask_app sh` |
-| stoppen / starten | `sudo docker stop flask_app` / `sudo docker start flask_app` |
-| images | `sudo docker images` |
+## Persistente data (login-database)
 
----
+Bij een nieuwe deployment wordt de code opnieuw opgehaald en wordt een container
+verwijderd en opnieuw gemaakt. Stond de database in de repo-map of in de container,
+dan waren alle accounts weg. Daarom:
 
-# Reflectievragen
+| | Waar staat `users.db`? | Hoe? |
+|---|---|---|
+| venv | `~/flask_data/login/users.db` (buiten de repo) | `DATABASE_PATH` in `server/start_venv.sh` |
+| Docker | named volume `flask_login_data`, in de container `/app/data/users.db` | `-v flask_login_data:/app/data` |
 
-**Wat zijn de verschillen tussen een virtual environment en een container?**
-Een venv isoleert enkel de Python-pakketten; de interpreter, systeembibliotheken, het netwerk en het
-bestandssysteem worden gedeeld met de server. Een container isoleert een volledige userspace (eigen
-bestandssysteem, processen, netwerk via namespaces, resources via cgroups) en deelt alleen de kernel.
+- `docker rm` verwijdert de container, **niet** het volume: de accounts blijven.
+- `docker volume rm flask_login_data` verwijdert de data echt (alleen voor de persistentietest; eerst backup!).
+- `server/backup_db.sh` maakt backups in `~/flask_backup/` vóór elke deployment.
+- Bekijken: `./labvm/show_db.sh`
 
-**Welke voordelen biedt Docker voor een reproduceerbare deployment?**
-Het image bevat alles (OS-laag, Python, dependencies, code) en is onveranderlijk: wat op de LABVM werkt,
-werkt identiek op ubuntu-te. Het Dockerfile staat in GitHub (infrastructure as code), images zijn te
-taggen per versie (terugrollen = oude tag starten) en apps op dezelfde host zitten elkaar niet in de weg.
+## Geheimen
 
-**Welke software moet op de Linux-server geïnstalleerd zijn?**
-venv: `git`, `python3`, `python3-venv`, `python3-pip` (Flask komt in de venv).
-Docker: `git` en de Docker Engine (`docker.io`); Python en Flask zitten in het image.
-In beide gevallen: `openssh-server` voor de geautomatiseerde deployment.
+- `SECRET_KEY` staat in `~/flask_secret.env` op de server (chmod 600), nooit in git.
+- De server leest de privé-repo met een **read-only deploy key** (`~/.ssh/flask_deploy_key`).
+- `.gitignore` (wat niet in GitHub gaat) en `.dockerignore` (wat niet in het image gaat)
+  sluiten databases, `.env`, sleutels, venv's, logs en PID-bestanden uit.
 
-**Hoe verloopt het netwerkverkeer van een externe client tot de Flask-applicatie in een container?**
-Client → `10.10.20.201:50505` (outside router-1) → Static PAT vertaalt naar `10.123.0.254:5050` →
-via SW2 naar ubuntu-te → Docker DNAT-regel (`-p 5050:5050`) stuurt het naar het IP van de container
-op de `docker0`-bridge → Flask luistert op `0.0.0.0:5050`. Het antwoord gaat dezelfde weg terug en
-router-1 vertaalt het bronadres terug naar `10.10.20.201:50505`.
+## Opmerkingen over de DevNet-sandbox
 
-**Welke deploymentmethode is het meest geschikt voor meerdere applicaties op verschillende servers?**
-Containers: één keer bouwen, in een registry zetten en op elke server `docker pull` + `run`. Voor
-meerdere containers op één host Docker Compose, over meerdere servers een orchestrator zoals
-Kubernetes, aangestuurd door een CI/CD-pipeline. Een venv vraagt per server dezelfde OS- en Python-versie.
+- De sandbox laat enkel DNS via OpenDNS toe (208.67.222.222): staat in netplan en op de router.
+- Het filter blokkeert `security.ubuntu.com` (daarom `apt-get update || true`) en
+  `api.open-meteo.com` (flask_app valt terug op de weer-API van MET Norway).
+- Op de seriële console van ubuntu-te is automatisch inloggen aangezet (enkel voor het lab).
+
+Meer uitleg: [`docs/UITLEG.md`](docs/UITLEG.md) · Tests: [`docs/TESTRESULTATEN.md`](docs/TESTRESULTATEN.md) · Demo: [`docs/DEMO_SPIEKBRIEF.md`](docs/DEMO_SPIEKBRIEF.md)
