@@ -99,6 +99,13 @@ oude containers alleen verwijderen **als ze bestaan** (`docker ps -a --format '{
 `docker run -d --restart unless-stopped …` → `docker ps`, `docker port`, `curl`.
 Zonder die controle geeft een tweede uitvoering: *"Conflict. The container name is already in use"*.
 
+### labvm/setup_alles.sh (alles vanaf nul)
+1. SSH-sleutel van LABVM op de server (`ssh-copy-id`, enkel de eerste keer het wachtwoord) →
+2. deploy key maken op de server (`ssh-keygen`) →
+3. als de server de repo nog niet kan lezen (`git ls-remote`): de sleutel op GitHub zetten met `gh repo deploy-key add` (read-only) →
+4. `deploy_docker.sh` (of `deploy_venv.sh`). Bestaat iets al, dan wordt die stap overgeslagen.
+Wat níet in het script zit: de router en het IP van de server. Die staan als startconfiguratie in `cml/flask_deploy_lab.yaml`.
+
 ### labvm/status.sh · labvm/show_db.sh · labvm/test_e2e.sh
 Status: commits, processen, poorten, images, containers, volumes, logs, curl-codes, aantal gebruikers.
 show_db: gebruikers + begin van de hash (via `python3 -c "import sqlite3…"`, want de slim-image heeft geen `sqlite3`-programma).

@@ -40,6 +40,7 @@ server/                 scripts die OP DE SERVER draaien
   backup_db.sh          backup van users.db (venv én Docker-volume)
 labvm/                  scripts die OP LABVM draaien (en via SSH de server besturen)
   config.sh             IP's, poorten, repo-URL, SSH-instellingen
+  setup_alles.sh        ALLES VANAF NUL: SSH-sleutel, deploy key, deployment
   setup_ssh_key.sh      eenmalig: inloggen zonder wachtwoord (ssh-keygen + ssh-copy-id)
   deploy_venv.sh        deel 1: volledige deployment met venv
   deploy_docker.sh      deel 2: volledige deployment met Docker
@@ -50,6 +51,20 @@ router/router-1_nat.txt Cisco IOS NAT/PAT-commando's met uitleg
 cml/flask_deploy_lab.yaml  CML-topologie
 docs/                   UITLEG.md, TESTRESULTATEN.md, DEMO_SPIEKBRIEF.md
 ```
+
+## Alles vanaf nul (lege sandbox) met één script
+
+1. CML: **Dashboard → Import** → [`cml/flask_deploy_lab.yaml`](cml/flask_deploy_lab.yaml) → **Start Lab**
+   (router-1 en ubuntu-te krijgen automatisch IP's, NAT/PAT, DNS en gebruiker).
+2. Op LABVM (VPN aan):
+   ```bash
+   git clone https://github.com/shyldr/flask-deployment.git && cd flask-deployment
+   ./labvm/setup_alles.sh          # of: ./labvm/setup_alles.sh venv
+   ```
+   Het script zet je SSH-sleutel op de server (de allereerste keer 1x serverwachtwoord),
+   maakt een deploy key op de server, zet die met `gh` op GitHub (of toont hem om te plakken)
+   en start `deploy_docker.sh`. Daarna draait alles op `10.10.20.201:50505` en `:50555`.
+   Accounts uit een vorige sandbox zijn weg, tenzij je een backup uit `~/flask_backup/` terugzet.
 
 ## Installatie met Python venv (deel 1)
 

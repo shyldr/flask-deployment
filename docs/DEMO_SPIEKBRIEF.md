@@ -2,7 +2,7 @@
 
 ## Vóór de evaluatie klaarzetten (15 min)
 1. VPN naar de sandbox aan (Cisco Secure Client) · CML openen: `https://10.10.20.161` → lab **Flask Deploy Week 8** → alle nodes groen.
-   Is de sandbox nieuw? Dashboard → **Import** → `cml/flask_deploy_lab.yaml` → **Start Lab**, dan stappen uit README (deploy key!).
+   Is de sandbox nieuw? Dashboard → **Import** → `cml/flask_deploy_lab.yaml` → **Start Lab**, dan op LABVM: `./labvm/setup_alles.sh` (doet SSH-sleutel, deploy key en deployment).
 2. Drie consoles openen in CML: **router-1** (`enable`), **ubuntu-te** (logt automatisch in), **client-1** (cisco/cisco).
 3. Op LABVM/laptop (Git Bash): `cd ~/flask-deployment && git pull`
 4. Beginsituatie controleren [SERVER]: `cd ~/flask-deployment && git pull && ./labvm/status.sh`
