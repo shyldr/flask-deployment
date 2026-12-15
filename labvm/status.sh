@@ -16,7 +16,7 @@ echo \"server : \$(git -C $R log --oneline -1)\"
 echo \"GitHub : \$(git -C $R ls-remote origin refs/heads/$BRANCH | cut -c1-7)\"
 
 titel 'VENV-PROCESSEN (ps) en LUISTERENDE POORTEN (ss -lntp)'
-ps -eo pid,user,etime,cmd | grep -E '[v]envs/|PID' || true
+ps -C python,python3 -o pid,user,etime,cmd || echo '(geen python-processen)'
 echo
 ss -lntp | grep -E 'State|:($APP_PORT|$LOGIN_PORT) '
 echo '(geen \"users:\" bij een poort = het proces is van root, bv. docker-proxy)'
