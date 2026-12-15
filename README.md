@@ -32,6 +32,9 @@ De volledige topologie staat in [`cml/flask_deploy_lab.yaml`](cml/flask_deploy_l
 flask_app/              app + templates + static + requirements.txt + Dockerfile + .dockerignore
 flask_app_login/        idem (database NIET in de repo)
 server/                 scripts die OP DE SERVER draaien
+  setup_alles.sh        NA EEN WIPE: repo ophalen + deploy_docker.sh + test (1 commando)
+  deploy_venv.sh        deel 1: volledige deployment (venv) op de server zelf
+  deploy_docker.sh      deel 2: volledige deployment (Docker) op de server zelf
   settings.sh           alle paden, poorten en namen op één plek
   prep_venv.sh          deel 1: software, mappen, venv's, pip install
   prep_docker.sh        deel 2: Docker installeren/starten/testen
@@ -42,8 +45,8 @@ labvm/                  scripts die OP LABVM draaien (en via SSH de server bestu
   config.sh             IP's, poorten, repo-URL, SSH-instellingen
   setup_alles.sh        ALLES VANAF NUL: CML-lab wissen/importeren/starten + deployment
   setup_ssh_key.sh      eenmalig: inloggen zonder wachtwoord (ssh-keygen + ssh-copy-id)
-  deploy_venv.sh        deel 1: volledige deployment met venv
-  deploy_docker.sh      deel 2: volledige deployment met Docker
+  deploy_venv.sh        deel 1: voert server/deploy_venv.sh uit via SSH
+  deploy_docker.sh      deel 2: voert server/deploy_docker.sh uit via SSH
   status.sh             alles in één oogopslag
   show_db.sh            gebruikers in de login-database
   test_e2e.sh           end-to-end test (intern of extern)
@@ -52,22 +55,22 @@ cml/flask_deploy_lab.yaml  CML-topologie
 docs/                   UITLEG.md, TESTRESULTATEN.md, DEMO_SPIEKBRIEF.md
 ```
 
-## Alles vanaf nul met één script
+## Na een wipe: alles terug met één commando
 
-Op LABVM/laptop (Git Bash, VPN naar de sandbox aan), één commando:
+Na **Wipe** (of Stop + Wipe + Start) van het lab in CML krijgen router-1 en ubuntu-te hun
+startconfiguratie terug uit het lab (IP's, NAT/PAT, DNS, gebruiker `cisco`). Open dan de
+**console van ubuntu-te** in CML en typ:
+
 ```bash
-git clone https://github.com/shyldr/flask-deployment.git && bash flask-deployment/labvm/setup_alles.sh
+curl -sL https://raw.githubusercontent.com/shyldr/flask-deployment/main/server/setup_alles.sh | bash
 ```
-(Staat de map er al: `cd flask-deployment && git pull && ./labvm/setup_alles.sh`; voor deel 1: `setup_alles.sh venv`.)
-Je typt alleen het **CML-wachtwoord** van de sandbox. Het script:
-1. wist via de CML REST API het lab "Flask Deploy Week 8" (stop, wipe, delete) en importeert
-   `cml/flask_deploy_lab.json` opnieuw, met jouw publieke SSH-sleutel in de cloud-init van
-   ubuntu-te; router-1 krijgt zijn IP's, NAT/PAT en SSH uit de startconfiguratie;
-2. wacht tot ubuntu-te via `10.10.20.201:2222` bereikbaar is;
-3. controleert dat de server GitHub bereikt (Dynamic PAT) en haalt de publieke repo op via HTTPS;
-4. start `deploy_docker.sh` (of `deploy_venv.sh`) en `test_e2e.sh` extern.
+(deel 1 met venv: `... | bash -s venv`)
 
-Accounts uit het vorige lab zijn weg (nieuwe server), tenzij je een backup terugzet.
+Het script haalt de repo op, installeert Docker, bouwt de images, start de containers en
+doet de end-to-end test. Daarna werken `http://10.10.20.201:50505` en `https://10.10.20.201:50555`.
+
+Bestaat het lab zelf niet meer: CML → Import → `cml/flask_deploy_lab.yaml` → Start Lab,
+of vanaf LABVM `./labvm/setup_alles.sh` (importeert het lab via de CML REST API en deployt).
 
 ## Installatie met Python venv (deel 1)
 
