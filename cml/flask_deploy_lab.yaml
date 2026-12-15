@@ -78,6 +78,8 @@ nodes:
       ip nat inside source static tcp 10.123.0.254 5555 interface Ethernet0/0 50555
       ip nat inside source static tcp 10.123.0.254 22 interface Ethernet0/0 2222
       !
+      crypto key generate rsa modulus 2048
+      ip ssh version 2
       line vty 0 4
        login local
        transport input ssh
