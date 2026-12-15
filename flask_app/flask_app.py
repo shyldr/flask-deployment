@@ -20,7 +20,7 @@ from flask import Flask, render_template, request
 microweb_app = Flask(__name__)
 
 # Zichtbaar versienummer op de startpagina en in /health
-APP_VERSION = "Versie 1"
+APP_VERSION = "Versie 2"
 
 # Standaardlocatie: Brussel (aan te passen via ?city=..&lat=..&lon=..)
 DEFAULT_CITY = os.environ.get("CITY", "Brussel")
