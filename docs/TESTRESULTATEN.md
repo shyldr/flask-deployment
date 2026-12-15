@@ -38,7 +38,7 @@ zijn apart gedaan vanuit Chrome op de laptop (via VPN).
 | NAT-vertalingen tonen | [ROUTER] | `show ip nat translations` en `show ip nat statistics` (eerst op de server `curl -sI https://github.com`) |
 | Interne client | [CLIENT] client-1 (login cisco/cisco) | `wget -qO- http://10.123.0.254:5050/health` · `wget -qO- --no-check-certificate https://10.123.0.254:5555/health` |
 | Login-app in de browser | laptop | `https://10.10.20.201:50555` → Geavanceerd → Doorgaan |
-| Deploy echt vanaf LABVM | [LABVM] | `./labvm/setup_ssh_key.sh` (1× wachtwoord) en `./labvm/deploy_docker.sh` |
+| Alles vanaf nul vanaf LABVM | [LABVM] | `./labvm/setup_alles.sh` (CML-wachtwoord typen) |
 | Extern volledige test | [LABVM] | `bash labvm/test_e2e.sh 10.10.20.201 50505 50555` |
 
 ## Niet getest

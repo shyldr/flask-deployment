@@ -1,6 +1,6 @@
 # flask-deployment: Automated Deployment of Flask Applications
 
-Twee Flask-apps, automatisch gedeployed vanuit deze **privé** GitHub-repo op de
+Twee Flask-apps, automatisch gedeployed vanuit deze (publieke) GitHub-repo op de
 Linux-server **ubuntu-te** (10.123.0.254) in Cisco CML, eerst met een **Python venv**
 (deel 1) en daarna met **Docker** (deel 2). De login-database blijft bewaard bij elke
 nieuwe deployment (persistente data).
@@ -40,7 +40,7 @@ server/                 scripts die OP DE SERVER draaien
   backup_db.sh          backup van users.db (venv én Docker-volume)
 labvm/                  scripts die OP LABVM draaien (en via SSH de server besturen)
   config.sh             IP's, poorten, repo-URL, SSH-instellingen
-  setup_alles.sh        ALLES VANAF NUL: SSH-sleutel, deploy key, deployment
+  setup_alles.sh        ALLES VANAF NUL: CML-lab wissen/importeren/starten + deployment
   setup_ssh_key.sh      eenmalig: inloggen zonder wachtwoord (ssh-keygen + ssh-copy-id)
   deploy_venv.sh        deel 1: volledige deployment met venv
   deploy_docker.sh      deel 2: volledige deployment met Docker
@@ -54,17 +54,17 @@ docs/                   UITLEG.md, TESTRESULTATEN.md, DEMO_SPIEKBRIEF.md
 
 ## Alles vanaf nul met één script
 
-Op LABVM/laptop (Git Bash, VPN naar de sandbox aan, `gh auth login` gedaan):
+Op LABVM/laptop (Git Bash, VPN naar de sandbox aan), één commando:
 ```bash
-git clone https://github.com/shyldr/flask-deployment.git && cd flask-deployment
-./labvm/setup_alles.sh          # Docker   (./labvm/setup_alles.sh venv  voor deel 1)
+git clone https://github.com/shyldr/flask-deployment.git && bash flask-deployment/labvm/setup_alles.sh
 ```
+(Staat de map er al: `cd flask-deployment && git pull && ./labvm/setup_alles.sh`; voor deel 1: `setup_alles.sh venv`.)
 Je typt alleen het **CML-wachtwoord** van de sandbox. Het script:
 1. wist via de CML REST API het lab "Flask Deploy Week 8" (stop, wipe, delete) en importeert
    `cml/flask_deploy_lab.json` opnieuw, met jouw publieke SSH-sleutel in de cloud-init van
    ubuntu-te; router-1 krijgt zijn IP's, NAT/PAT en SSH uit de startconfiguratie;
 2. wacht tot ubuntu-te via `10.10.20.201:2222` bereikbaar is;
-3. maakt een deploy key op de server en zet die met `gh` read-only op GitHub;
+3. controleert dat de server GitHub bereikt (Dynamic PAT) en haalt de publieke repo op via HTTPS;
 4. start `deploy_docker.sh` (of `deploy_venv.sh`) en `test_e2e.sh` extern.
 
 Accounts uit het vorige lab zijn weg (nieuwe server), tenzij je een backup terugzet.
@@ -79,7 +79,7 @@ git clone https://github.com/shyldr/flask-deployment.git && cd flask-deployment
 ```
 Manueel op een server (wat het script doet):
 ```bash
-git clone git@github.com:shyldr/flask-deployment.git ~/flask-deployment
+git clone https://github.com/shyldr/flask-deployment.git ~/flask-deployment
 bash ~/flask-deployment/server/prep_venv.sh            # venv's in ~/venvs/<app>
 bash ~/flask-deployment/server/start_venv.sh flask_app
 bash ~/flask-deployment/server/start_venv.sh flask_app_login
@@ -120,7 +120,7 @@ dan waren alle accounts weg. Daarom:
 ## Geheimen
 
 - `SECRET_KEY` staat in `~/flask_secret.env` op de server (chmod 600), nooit in git.
-- De server leest de privé-repo met een **read-only deploy key** (`~/.ssh/flask_deploy_key`).
+- De repo is publiek en bevat geen geheimen; de server haalt hem op via HTTPS (geen sleutel nodig).
 - `.gitignore` (wat niet in GitHub gaat) en `.dockerignore` (wat niet in het image gaat)
   sluiten databases, `.env`, sleutels, venv's, logs en PID-bestanden uit.
 

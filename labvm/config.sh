@@ -26,8 +26,10 @@ ROUTER_EXT_IP="${ROUTER_EXT_IP:-10.10.20.201}"  # buiten-adres van router-1
 APP_PORT=5050;   APP_EXT_PORT=50505      # 5050 is extern gereserveerd in CML -> 50505
 LOGIN_PORT=5555; LOGIN_EXT_PORT=50555
 
-# GitHub-repo (privé): de server leest hem met een read-only deploy key
-REPO_URL="${REPO_URL:-git@github.com:shyldr/flask-deployment.git}"
+# GitHub-repo (publiek): de server haalt de code op via HTTPS, zonder sleutel.
+# Er staan geen geheimen in de repo (zie .gitignore): database en SECRET_KEY
+# blijven op de server.
+REPO_URL="${REPO_URL:-https://github.com/shyldr/flask-deployment.git}"
 BRANCH="${BRANCH:-main}"
 REPO_DIR_ON_SERVER='~/flask-deployment'
 

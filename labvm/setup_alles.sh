@@ -14,9 +14,9 @@
 #      en ubuntu-te (IP, DNS, gebruiker). Je publieke SSH-sleutel wordt er
 #      bij het importeren in gezet -> geen serverwachtwoord nodig.
 #   1. wachten tot ubuntu-te bereikbaar is via SSH (10.10.20.201:2222)
-#   2. deploy key maken op de server
-#   3. deploy key op GitHub zetten met gh (of tonen om te plakken)
-#   4. volledige deployment: deploy_docker.sh (of deploy_venv.sh)
+#   2. controleren of de server GitHub kan bereiken (publieke repo, via NAT)
+#   3. volledige deployment: deploy_docker.sh (of deploy_venv.sh) + test
+# Nodig op LABVM: enkel bash, ssh en curl (Git Bash heeft ze alle drie).
 # =====================================================================
 set -e
 source "$(dirname "$0")/config.sh"
@@ -25,7 +25,6 @@ MODE=docker; AUTO_JA=no
 for A in "$@"; do
     case "$A" in venv) MODE=venv ;; docker) MODE=docker ;; --ja) AUTO_JA=yes ;; esac
 done
-REPO_SLUG=$(echo "$REPO_URL" | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
 API="https://$CML_HOST/api/v0"
 
 titel "0. CML-lab opnieuw opbouwen op $CML_HOST"
@@ -85,35 +84,15 @@ for i in $(seq 1 72); do
 done
 op_server 'echo "   verbonden met $(hostname)"; sudo -n true && echo "   sudo zonder wachtwoord: OK"'
 
-titel "2. Deploy key op de server"
-PUB=$(op_server '
-    mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    [ -f ~/.ssh/flask_deploy_key ] || ssh-keygen -q -t ed25519 -N "" -C "ubuntu-te deploy key $(date +%F)" -f ~/.ssh/flask_deploy_key
-    grep -q flask_deploy_key ~/.ssh/config 2>/dev/null || printf "Host github.com\n    IdentityFile ~/.ssh/flask_deploy_key\n    IdentitiesOnly yes\n    StrictHostKeyChecking accept-new\n" >> ~/.ssh/config
-    chmod 600 ~/.ssh/config
-    cat ~/.ssh/flask_deploy_key.pub')
-echo "   ${PUB:0:50}..."
+titel "2. Server -> GitHub (via Dynamic PAT op router-1)"
+for i in $(seq 1 12); do
+    op_server "git ls-remote $REPO_URL >/dev/null 2>&1" && break
+    [ "$i" = 12 ] && { echo "   FOUT: de server kan $REPO_URL niet lezen (repo privé? NAT/DNS?)"; exit 1; }
+    sleep 5
+done
+echo "   OK: de server kan $REPO_URL lezen"
 
-titel "3. Deploy key op GitHub ($REPO_SLUG)"
-heeft_toegang() { op_server "git ls-remote $REPO_URL >/dev/null 2>&1"; }
-if heeft_toegang; then
-    echo "   de server kan de repo al lezen"
-else
-    if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
-        TMP=$(mktemp); echo "$PUB" > "$TMP"
-        gh repo deploy-key add "$TMP" --repo "$REPO_SLUG" --title "ubuntu-te $(date +%F_%H%M)"
-        rm -f "$TMP"
-    else
-        echo "   gh niet beschikbaar: plak deze sleutel op https://github.com/$REPO_SLUG/settings/keys/new"
-        echo; echo "$PUB"; echo
-        read -r -p "   Druk op Enter zodra hij op GitHub staat... "
-    fi
-    for i in 1 2 3 4 5; do heeft_toegang && break; sleep 3; done
-    heeft_toegang || { echo "   FOUT: de server kan $REPO_URL niet lezen"; exit 1; }
-    echo "   OK: de server kan de repo lezen (read-only)"
-fi
-
-titel "4. Volledige deployment ($MODE)"
+titel "3. Volledige deployment ($MODE)"
 if [ "$MODE" = venv ]; then "$(dirname "$0")/deploy_venv.sh"; else "$(dirname "$0")/deploy_docker.sh"; fi
 bash "$(dirname "$0")/test_e2e.sh" "$ROUTER_EXT_IP" "$APP_EXT_PORT" "$LOGIN_EXT_PORT" || true
 titel "KLAAR: http://$ROUTER_EXT_IP:$APP_EXT_PORT  en  https://$ROUTER_EXT_IP:$LOGIN_EXT_PORT"

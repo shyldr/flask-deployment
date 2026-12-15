@@ -11,7 +11,7 @@ Afkortingen bij de commando's (waar typ je ze?):
 ## 1. Het hele project in 10 zinnen
 
 1. Ik heb twee Flask-apps: `flask_app` (startpagina met versie, tijd, weer en kaart) en `flask_app_login` (accounts met gehashte wachtwoorden in SQLite).
-2. De code staat in een privé GitHub-repo; de server leest die met een read-only deploy key.
+2. De code staat in een publieke GitHub-repo (zonder geheimen); de server haalt ze op via HTTPS.
 3. De server is `ubuntu-te` (10.123.0.254) in CML, achter `router-1`.
 4. Router-1 geeft de server internet met Dynamic PAT (overload) en maakt de apps van buitenaf bereikbaar met Static PAT (50505 → 5050, 50555 → 5555).
 5. Deel 1: `labvm/deploy_venv.sh` logt via SSH in op de server, haalt de code op (clone/pull), maakt per app een venv en start de apps met `nohup … &`.
@@ -102,9 +102,8 @@ Zonder die controle geeft een tweede uitvoering: *"Conflict. The container name 
 ### labvm/setup_alles.sh (alles vanaf nul)
 0. **CML REST API** (`curl` naar `https://10.10.20.161/api/v0`): `POST /authenticate` (token), lab zoeken (`GET /labs`, `lab_title`), `PUT stop`, `PUT wipe`, `DELETE`, dan `POST /import` met `cml/flask_deploy_lab.json` (mijn publieke sleutel wordt in de cloud-init van ubuntu-te gezet) en `PUT start`.
 1. Wachten tot `ssh -p 2222 cisco@10.10.20.201` werkt (BatchMode = zonder wachtwoord).
-2. Deploy key maken op de server (`ssh-keygen`).
-3. Kan de server de repo niet lezen (`git ls-remote`), dan `gh repo deploy-key add` (read-only).
-4. `deploy_docker.sh` (of `deploy_venv.sh`) en `test_e2e.sh` tegen het externe adres.
+2. Controleren dat de server de repo kan lezen (`git ls-remote https://github.com/...`): bewijst dat NAT en DNS werken.
+3. `deploy_docker.sh` (of `deploy_venv.sh`) en `test_e2e.sh` tegen het externe adres.
 Het enige wat je typt is het CML-wachtwoord (`read -s`: niet zichtbaar, niet bewaard).
 
 ### labvm/status.sh · labvm/show_db.sh · labvm/test_e2e.sh
@@ -283,7 +282,7 @@ python3 -m venv /tmp/leeg && /tmp/leeg/bin/python ~/flask-deployment/flask_app/f
 (a) [LABVM] `./labvm/deploy_venv.sh`
 (b) Blokken 1-6, op het einde "=> gelijk: de server draait de laatste versie".
 (c) Lokaal: `source config.sh`, `ssh`, `echo`, externe `curl`. Op de server (alles na `op_server`): git, prep_venv, backup, stop/start, interne curl, rev-parse.
-(d) *Hoe zonder wachtwoord?* `labvm/setup_ssh_key.sh`: `ssh-keygen` + `ssh-copy-id`.
+(d) *Hoe zonder wachtwoord?* `setup_alles.sh` zet mijn publieke SSH-sleutel in de cloud-init van ubuntu-te bij het importeren (of manueel: `labvm/setup_ssh_key.sh` met `ssh-copy-id`).
 
 **13. Waar stopt je script als installatie mislukt? Toon `set -e`.**
 (a)
@@ -310,9 +309,9 @@ bash -c 'false; echo "zonder set -e zie je dit wel"'
 ### Netwerk en NAT/PAT
 
 **16. Toon dat de server GitHub bereikt. Welke routerinstellingen zijn nodig?**
-(a) [SERVER] `ip route; resolvectl dns; ping -c3 10.123.0.1; curl -sI https://github.com | head -1; ssh -T git@github.com`
+(a) [SERVER] `ip route; resolvectl dns; ping -c3 10.123.0.1; curl -sI https://github.com | head -1; git ls-remote https://github.com/shyldr/flask-deployment.git HEAD`
 [ROUTER] `show ip interface brief`, `show ip route`, `show running-config | include nat|name-server`
-(b) `default via 10.123.0.1`, `HTTP/2 200`, "Hi shyldr/flask-deployment!"
+(b) `default via 10.123.0.1`, `HTTP/2 200`, een commit-hash + HEAD
 (c) Server: gateway 10.123.0.1 en DNS (OpenDNS). Router: route `0.0.0.0/0 via 10.10.20.254`, `ip nat inside` (E0/1) / `ip nat outside` (E0/0), `access-list 1` + `overload` (PAT).
 (d) *Waarom werkt `ping 8.8.8.8` niet?* De sandbox blokkeert ICMP naar buiten; TCP (curl) werkt wel.
 
